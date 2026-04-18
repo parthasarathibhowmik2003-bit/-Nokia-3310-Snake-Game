@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nokia 3310 Snake</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --phone-bg: #1c1c20;
+            --phone-light: #2c2c30;
+            --screen-bg: #040c04;
+            --screen-border: #0a200a;
+            --grid-bg: #060e06;
+            --grid-line: #14301a;
+            --lcd: #33ff33;
+            --lcd-dim: #1a6a1a;
+            --lcd-bright: #5fff5f;
+            --btn-bg: #2a2a30;
+            --btn-press: #1a1a20;
+            --btn-border: #3a3a40;
+            --page-bg: #0a0a0c;
+            --opt-bg: #0a180a;
+            --opt-border: #12301a;
+            --opt-active-bg: #0d280d;
+            --opt-active-border: #1a4a1a;
+            --glow-soft: rgba(51,255,51,0.015);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at 50% 30%, #181820 0%, var(--page-bg) 100%);
+            font-family: 'Press Start 2P', monospace;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .phone {
+            background: linear-gradient(165deg, var(--phone-light) 0%, var(--phone-bg) 40%, #161618 100%);
+            border-radius: 30px;
+            padding: 14px;
+            max-width: 510px;
+            width: 96vw;
+            box-shadow:
+                0 30px 90px rgba(0,0,0,0.7),
+                0 8px 30px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.06),
+                inset 0 -1px 0 rgba(0,0,0,0.4),
+                0 0 0 1px rgba(255,255,255,0.03);
+            flex-shrink: 0;
+        }
+
+        .phone-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 10px 12px;
+        }
+        .speaker {
+            width: 36px; height: 7px;
+            background: #111114;
+            border-radius: 4px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.6);
+        }
+        .brand {
+            font-size: 11px;
+            color: #555;
+            letter-spacing: 4px;
+        }
+        .brand-dot {
+            width: 6px; height: 6px;
+            background: #333;
+            border-radius: 50%;
+            margin-left: auto;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .screen {
+            background: var(--screen-bg);
+            border-radius: 6px;
+            padding: 6px;
+            position: relative;
+            box-shadow:
+                inset 0 0 40px var(--glow-soft),
+                inset 0 0 6px rgba(0,0,0,0.9),
+                0 1px 0 rgba(255,255,255,0.03);
+        }
+        .screen::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg, transparent 0px, transparent 2px,
+                rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px
+            );
+            pointer-events: none;
+            z-index: 20;
+            border-radius: 6px;
+        }
+        .screen-inner { position: relative; z-index: 1; }
+
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 4px 2px;
+            font-size: 8px;
+            color: var(--lcd);
+            text-shadow: 0 0 8px color-mix(in srgb, var(--lcd) 35%, transparent);
+        }
+        .info-item { display: flex; align-items: center; gap: 5px; }
+        .info-val { min-width: 28px; text-align: right; }
+
+        .status-msg {
+            text-align: center;
+            font-size: 9px;
+            color: var(--lcd);
+            text-shadow: 0 0 8px color-mix(in srgb, var(--lcd) 35%, transparent);
+            padding: 5px 0 4px;
+            min-height: 22px;
+            letter-spacing: 2px;
+        }
+        .status-msg.blink { animation: textBlink 1.4s ease-in-out infinite; }
+        .status-msg.fast-blink { animation: textBlink 0.5s ease-in-out infinite; }
+        @keyframes textBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.15; }
+        }
+
+        .canvas-wrap {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--grid-bg);
+            border: 1px solid var(--screen-border);
+        }
+        #gameCanvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .options-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 2px 2px;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .btn-group { display: flex; gap: 3px; }
+        .opt-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 6px;
+            padding: 4px 6px;
+            background: var(--opt-bg);
+            color: var(--lcd-dim);
+            border: 1px solid var(--opt-border);
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.12s;
+            touch-action: manipulation;
+            line-height: 1.4;
+        }
+        .opt-btn.on {
+            color: var(--lcd);
+            background: var(--opt-active-bg);
+            border-color: var(--opt-active-border);
+            text-shadow: 0 0 5px color-mix(in srgb, var(--lcd) 25%, transparent);
+        }
+        .opt-btn:active { transform: scale(0.93); }
+        .opt-btn.locked { opacity: 0.35; pointer-events: none; }
+
+        /* Theme color dot on theme buttons */
+        .theme-btn { position: relative; padding-left: 14px; }
+        .theme-btn::before {
+            content: '';
+            position: absolute;
+            left: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--lcd-dim);
+        }
+        .theme-btn.on::before {
+            background: var(--lcd);
+            box-shadow: 0 0 4px var(--lcd);
+        }
+
+        .controls-area { padding: 14px 0 6px; }
+
+        .dpad {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left center right"
+                ". down .";
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 3px;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .dpad-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 16px;
+            background: linear-gradient(180deg, #2e2e34 0%, #24242a 100%);
+            color: var(--lcd);
+            border: 1px solid var(--btn-border);
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            transition: transform 0.08s, background 0.08s;
+            text-shadow: 0 0 5px color-mix(in srgb, var(--lcd) 25%, transparent);
+            will-change: transform;
+        }
+        .dpad-btn:active {
+            background: linear-gradient(180deg, #1c1c22 0%, #18181c 100%);
+            transform: scale(0.9);
+            border-color: #2a2a30;
+        }
+        .dpad-center {
+            background: linear-gradient(180deg, #28282e 0%, #202026 100%);
+            border: 1px solid var(--btn-border);
+            border-radius: 50%;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .action-row { display: flex; gap: 8px; justify-content: center; }
+        .act-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            padding: 9px 16px;
+            background: linear-gradient(180deg, var(--btn-bg) 0%, #222228 100%);
+            color: var(--lcd);
+            border: 1px solid var(--btn-border);
+            border-radius: 8px;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.08s, background 0.08s;
+            text-shadow: 0 0 5px color-mix(in srgb, var(--lcd) 25%, transparent);
+            letter-spacing: 1px;
+            will-change: transform;
+        }
+        .act-btn:active {
+            background: linear-gradient(180deg, var(--btn-press) 0%, #161618 100%);
+            transform: scale(0.94);
+        }
+
+        .dpad-btn:focus-visible, .act-btn:focus-visible, .opt-btn:focus-visible {
+            outline: 2px solid var(--lcd);
+            outline-offset: 2px;
+        }
+
+        @media (max-height: 720px) {
+            .phone { padding: 10px; border-radius: 24px; }
+            .phone-top { padding: 4px 8px 8px; }
+            .dpad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); margin-bottom: 8px; }
+            .act-btn { padding: 7px 12px; font-size: 6px; }
+            .controls-area { padding: 10px 0 4px; }
+        }
+        @media (max-height: 640px) {
+            .dpad { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); gap: 2px; margin-bottom: 6px; }
+            .dpad-btn { font-size: 13px; border-radius: 6px; }
+            .act-btn { padding: 6px 10px; font-size: 6px; }
+            .status-msg { font-size: 7px; padding: 3px 0; min-height: 18px; }
+            .info-bar { font-size: 7px; padding: 3px 4px 1px; }
+            .options-bar { padding: 4px 2px 1px; }
+            .opt-btn { font-size: 5px; padding: 3px 5px; }
+            .theme-btn { padding-left: 11px; }
+        }
+        @media (max-width: 380px) {
+            .phone { padding: 8px; }
+            .dpad { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); }
+            .opt-btn { font-size: 5px; padding: 3px 4px; }
+            .theme-btn { padding-left: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .status-msg.blink, .status-msg.fast-blink { animation: none; }
+            .dpad-btn, .act-btn, .opt-btn { transition: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="phone">
+    <div class="phone-top">
+        <div class="speaker"></div>
+        <span class="brand">NOKIA</span>
+        <div class="brand-dot"></div>
+    </div>
+
+    <div class="screen">
+        <div class="screen-inner">
+            <div class="info-bar">
+                <span class="info-item">SCORE:<span class="info-val" id="elScore">0</span></span>
+                <span class="info-item">BEST:<span class="info-val" id="elBest">0</span></span>
+            </div>
+            <div class="status-msg blink" id="elStatus">PRESS START</div>
+            <div class="canvas-wrap">
+                <canvas id="gameCanvas"></canvas>
+            </div>
+            <!-- Row 1: Difficulty + Sound + Obstacles -->
+            <div class="options-bar">
+                <div class="btn-group" id="diffGroup">
+                    <button class="opt-btn on" data-d="easy">EASY</button>
+                    <button class="opt-btn" data-d="medium">MED</button>
+                    <button class="opt-btn" data-d="hard">HARD</button>
+                </div>
+                <div class="btn-group">
+                    <button class="opt-btn on" id="btnSnd">SND</button>
+                    <button class="opt-btn" id="btnObs">OBS</button>
+                </div>
+            </div>
+            <!-- Row 2: Theme selector -->
+            <div class="options-bar" style="padding-top:2px;">
+                <div class="btn-group" id="themeGroup">
+                    <button class="opt-btn theme-btn on" data-t="green">GRN</button>
+                    <button class="opt-btn theme-btn" data-t="blue">BLU</button>
+                    <button class="opt-btn theme-btn" data-t="yellow">YLW</button>
+                    <button class="opt-btn theme-btn" data-t="orange">ORG</button>
+                    <button class="opt-btn theme-btn" data-t="pink">PNK</button>
+                    <button class="opt-btn theme-btn" data-t="red">RED</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls-area">
+        <div class="dpad">
+            <button class="dpad-btn" style="grid-area:up" id="dUp" aria-label="Move Up">&#9650;</button>
+            <button class="dpad-btn" style="grid-area:left" id="dLeft" aria-label="Move Left">&#9664;</button>
+            <div class="dpad-center" style="grid-area:center"></div>
+            <button class="dpad-btn" style="grid-area:right" id="dRight" aria-label="Move Right">&#9654;</button>
+            <button class="dpad-btn" style="grid-area:down" id="dDown" aria-label="Move Down">&#9660;</button>
+        </div>
+        <div class="action-row">
+            <button class="act-btn" id="btnStart">START</button>
+            <button class="act-btn" id="btnPause">PAUSE</button>
+            <button class="act-btn" id="btnReset">RESET</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ============================================================
+   THEME DEFINITIONS — Each theme provides all color tokens
+   ============================================================ */
+const THEMES = {
+    green: {
+        lcd:        '#33ff33',
+        lcdDim:     '#1a6a1a',
+        lcdBright:  '#5fff5f',
+        screenBg:   '#040c04',
+        gridBg:     '#060e06',
+        gridLine:   '#14301a',
+        screenBdr:  '#0a200a',
+        obsFill:    '#1a3a1a',
+        obsCross:   '#0e220e',
+        optBg:      '#0a180a',
+        optBdr:     '#12301a',
+        optActBg:   '#0d280d',
+        optActBdr:  '#1a4a1a',
+        glowSoft:   'rgba(51,255,51,0.015)',
+        glowText:   'rgba(51,255,51,0.35)',
+        glowBtn:    'rgba(51,255,51,0.25)'
+    },
+    blue: {
+        lcd:        '#3399ff',
+        lcdDim:     '#1a4a80',
+        lcdBright:  '#66bbff',
+        screenBg:   '#030810',
+        gridBg:     '#050a12',
+        gridLine:   '#0e1e38',
+        screenBdr:  '#081530',
+        obsFill:    '#152840',
+        obsCross:   '#0c1a2c',
+        optBg:      '#06101e',
+        optBdr:     '#0e2040',
+        optActBg:   '#0c1a30',
+        optActBdr:  '#143060',
+        glowSoft:   'rgba(51,153,255,0.015)',
+        glowText:   'rgba(51,153,255,0.35)',
+        glowBtn:    'rgba(51,153,255,0.25)'
+    },
+    yellow: {
+        lcd:        '#ffdd33',
+        lcdDim:     '#7a6a1a',
+        lcdBright:  '#ffef66',
+        screenBg:   '#0c0a04',
+        gridBg:     '#0e0c06',
+        gridLine:   '#2e2810',
+        screenBdr:  '#1e1a0a',
+        obsFill:    '#3a3018',
+        obsCross:   '#221e0e',
+        optBg:      '#141008',
+        optBdr:     '#2e2810',
+        optActBg:   '#282010',
+        optActBdr:  '#4a4020',
+        glowSoft:   'rgba(255,221,51,0.015)',
+        glowText:   'rgba(255,221,51,0.35)',
+        glowBtn:    'rgba(255,221,51,0.25)'
+    },
+    orange: {
+        lcd:        '#ff8833',
+        lcdDim:     '#7a441a',
+        lcdBright:  '#ffaa66',
+        screenBg:   '#0c0704',
+        gridBg:     '#0e0906',
+        gridLine:   '#2e180e',
+        screenBdr:  '#1e100a',
+        obsFill:    '#3a2218',
+        obsCross:   '#22140e',
+        optBg:      '#140c08',
+        optBdr:     '#2e180e',
+        optActBg:   '#281408',
+        optActBdr:  '#4a2818',
+        glowSoft:   'rgba(255,136,51,0.015)',
+        glowText:   'rgba(255,136,51,0.35)',
+        glowBtn:    'rgba(255,136,51,0.25)'
+    },
+    pink: {
+        lcd:        '#ff33aa',
+        lcdDim:     '#7a1a55',
+        lcdBright:  '#ff66cc',
+        screenBg:   '#0c0408',
+        gridBg:     '#0e060a',
+        gridLine:   '#2e0e1e',
+        screenBdr:  '#1e0814',
+        obsFill:    '#3a1828',
+        obsCross:   '#220e18',
+        optBg:      '#14060c',
+        optBdr:     '#2e0e1e',
+        optActBg:   '#280818',
+        optActBdr:  '#4a1430',
+        glowSoft:   'rgba(255,51,170,0.015)',
+        glowText:   'rgba(255,51,170,0.35)',
+        glowBtn:    'rgba(255,51,170,0.25)'
+    },
+    red: {
+        lcd:        '#ff3333',
+        lcdDim:     '#7a1a1a',
+        lcdBright:  '#ff6666',
+        screenBg:   '#0c0404',
+        gridBg:     '#0e0606',
+        gridLine:   '#2e0e0e',
+        screenBdr:  '#1e0808',
+        obsFill:    '#3a1818',
+        obsCross:   '#220e0e',
+        optBg:      '#140606',
+        optBdr:     '#2e0e0e',
+        optActBg:   '#280808',
+        optActBdr:  '#4a1414',
+        glowSoft:   'rgba(255,51,51,0.015)',
+        glowText:   'rgba(255,51,51,0.35)',
+        glowBtn:    'rgba(255,51,51,0.25)'
+    }
+};
+
+/* Apply theme to CSS custom properties on :root */
+function applyThemeCSS(t) {
+    const r = document.documentElement.style;
+    r.setProperty('--lcd',            t.lcd);
+    r.setProperty('--lcd-dim',        t.lcdDim);
+    r.setProperty('--lcd-bright',     t.lcdBright);
+    r.setProperty('--screen-bg',      t.screenBg);
+    r.setProperty('--grid-bg',        t.gridBg);
+    r.setProperty('--grid-line',      t.gridLine);
+    r.setProperty('--screen-border',  t.screenBdr);
+    r.setProperty('--opt-bg',         t.optBg);
+    r.setProperty('--opt-border',     t.optBdr);
+    r.setProperty('--opt-active-bg',  t.optActBg);
+    r.setProperty('--opt-active-border', t.optActBdr);
+    r.setProperty('--glow-soft',      t.glowSoft);
+}
+
+/* ============================================================
+   SOUND MANAGER
+   ============================================================ */
+class SoundManager {
+    constructor() { this.ctx = null; this.on = true; }
+    init() {
+        if (this.ctx) return;
+        try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(_) {}
+    }
+    play(type) {
+        if (!this.on || !this.ctx) return;
+        try {
+            const c = this.ctx, t = c.currentTime;
+            const o = c.createOscillator(), g = c.createGain();
+            o.connect(g); g.connect(c.destination);
+            o.type = 'square';
+            if (type === 'eat') {
+                o.frequency.setValueAtTime(523,t);
+                o.frequency.setValueAtTime(659,t+0.04);
+                o.frequency.setValueAtTime(784,t+0.08);
+                g.gain.setValueAtTime(0.13,t);
+                g.gain.linearRampToValueAtTime(0,t+0.14);
+                o.start(t); o.stop(t+0.14);
+            } else if (type === 'die') {
+                o.frequency.setValueAtTime(392,t);
+                o.frequency.linearRampToValueAtTime(98,t+0.45);
+                g.gain.setValueAtTime(0.14,t);
+                g.gain.linearRampToValueAtTime(0,t+0.5);
+                o.start(t); o.stop(t+0.5);
+            } else if (type === 'go') {
+                o.frequency.setValueAtTime(262,t);
+                o.frequency.setValueAtTime(330,t+0.07);
+                o.frequency.setValueAtTime(392,t+0.14);
+                o.frequency.setValueAtTime(523,t+0.21);
+                g.gain.setValueAtTime(0.1,t);
+                g.gain.linearRampToValueAtTime(0,t+0.32);
+                o.start(t); o.stop(t+0.32);
+            } else if (type === 'pause') {
+                o.frequency.setValueAtTime(349,t);
+                g.gain.setValueAtTime(0.08,t);
+                g.gain.linearRampToValueAtTime(0,t+0.1);
+                o.start(t); o.stop(t+0.1);
+            }
+        } catch(_) {}
+    }
+    toggle() { this.on = !this.on; return this.on; }
+}
+
+/* ============================================================
+   SNAKE GAME
+   ============================================================ */
+class SnakeGame {
+    constructor(canvas) {
+        this.cvs = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.COLS = 50;
+        this.ROWS = 50;
+        this.cs = 10;
+        this.state = 'idle';
+        this.score = 0;
+        this.hi = parseInt(localStorage.getItem('n3310_hi')) || 0;
+        this.diff = 'easy';
+        this.obsOn = false;
+        this.themeName = 'green';
+        this.theme = THEMES.green;
+        this.snake = [];
+        this.dir  = { x: 1, y: 0 };
+        this.next = { x: 1, y: 0 };
+        this.food = null;
+        this.obs  = [];
+        this.lastTick = 0;
+        this.speed = 130;
+        this.rafId = null;
+        this.blink = 0;
+        this.showSnake = true;
+        this._flashTimer = null;
+        this.snd = new SoundManager();
+        this.onChange = null;
+        this._resize();
+        this._initEntities();
+        this._render();
+    }
+
+    _resize() {
+        const wrap = this.cvs.parentElement;
+        const avail = wrap.clientWidth;
+        this.cs = Math.max(4, Math.floor(avail / this.COLS));
+        const logical = this.cs * this.COLS;
+        const dpr = window.devicePixelRatio || 1;
+        this.cvs.width  = Math.round(logical * dpr);
+        this.cvs.height = Math.round(logical * dpr);
+        this.cvs.style.width  = logical + 'px';
+        this.cvs.style.height = logical + 'px';
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this._logW = logical;
+        this._logH = logical;
+    }
+    resize() { this._resize(); if (this.state !== 'playing') this._render(); }
+
+    _baseSpeed() { return { easy:130, medium:90, hard:55 }[this.diff] || 90; }
+    _calcSpeed() { return Math.max(28, this._baseSpeed() - Math.floor(this.score / 3) * 2); }
+
+    _initEntities() {
+        const sx = Math.floor(this.COLS / 4), sy = Math.floor(this.ROWS / 2);
+        this.snake = [{ x:sx, y:sy },{ x:sx-1, y:sy },{ x:sx-2, y:sy }];
+        this.dir  = { x:1, y:0 };
+        this.next = { x:1, y:0 };
+        this.score = 0;
+        this.speed = this._baseSpeed();
+        this.obs = [];
+        if (this.obsOn) this._genObs();
+    }
+
+    _cellTaken(x, y) {
+        return this.snake.some(s => s.x === x && s.y === y) ||
+               (this.food && this.food.x === x && this.food.y === y) ||
+               this.obs.some(o => o.x === x && o.y === y);
+    }
+
+    _genObs() {
+        const n = { easy:15, medium:30, hard:50 }[this.diff] || 20;
+        this.obs = [];
+        for (let i = 0; i < n; i++) {
+            let p, tries = 0;
+            do { p = { x: Math.floor(Math.random()*this.COLS), y: Math.floor(Math.random()*this.ROWS) }; tries++; }
+            while (tries < 300 && (this._cellTaken(p.x,p.y) || (Math.abs(p.x-this.snake[0].x)<7 && Math.abs(p.y-this.snake[0].y)<4)));
+            if (tries < 300) this.obs.push(p);
+        }
+    }
+
+    _placeFood() {
+        let p, tries = 0;
+        do { p = { x: Math.floor(Math.random()*this.COLS), y: Math.floor(Math.random()*this.ROWS) }; tries++; }
+        while (this._cellTaken(p.x,p.y) && tries < 2000);
+        this.food = p;
+    }
+
+    start() {
+        if (this.state === 'playing') return;
+        this.snd.init();
+        if (this.state === 'paused') { this.resume(); return; }
+        this._initEntities();
+        this._placeFood();
+        this.state = 'playing';
+        this.lastTick = performance.now();
+        this.snd.play('go');
+        this._notify();
+        this._loop();
+    }
+    pause() {
+        if (this.state !== 'playing') return;
+        this.state = 'paused';
+        cancelAnimationFrame(this.rafId);
+        this.snd.play('pause');
+        this._notify();
+    }
+    resume() {
+        if (this.state !== 'paused') return;
+        this.state = 'playing';
+        this.lastTick = performance.now();
+        this.snd.play('go');
+        this._notify();
+        this._loop();
+    }
+    reset() {
+        if (this._flashTimer) { clearInterval(this._flashTimer); this._flashTimer = null; }
+        cancelAnimationFrame(this.rafId);
+        this.state = 'idle';
+        this.showSnake = true;
+        this._initEntities();
+        this._placeFood();
+        this._render();
+        this._notify();
+    }
+    setDir(dx, dy) {
+        if (this.state !== 'playing') return;
+        if (dx === -this.dir.x && dy === -this.dir.y) return;
+        if (dx === this.dir.x  && dy === this.dir.y)  return;
+        this.next = { x:dx, y:dy };
+    }
+
+    setTheme(name) {
+        if (!THEMES[name]) return;
+        this.themeName = name;
+        this.theme = THEMES[name];
+        applyThemeCSS(this.theme);
+        if (this.state !== 'playing') this._render();
+        this._notify();
+    }
+
+    _update() {
+        this.dir = { ...this.next };
+        const head = { x: this.snake[0].x + this.dir.x, y: this.snake[0].y + this.dir.y };
+        if (head.x<0 || head.x>=this.COLS || head.y<0 || head.y>=this.ROWS ||
+            this.snake.some(s=>s.x===head.x&&s.y===head.y) ||
+            this.obs.some(o=>o.x===head.x&&o.y===head.y)) { this._die(); return; }
+        this.snake.unshift(head);
+        if (this.food && head.x===this.food.x && head.y===this.food.y) {
+            this.score++;
+            this.snd.play('eat');
+            if (navigator.vibrate) navigator.vibrate(25);
+            this.speed = this._calcSpeed();
+            this._placeFood();
+        } else { this.snake.pop(); }
+    }
+
+    _die() {
+        this.state = 'dying';
+        cancelAnimationFrame(this.rafId);
+        this.snd.play('die');
+        if (navigator.vibrate) navigator.vibrate([80,40,80]);
+        if (this.score > this.hi) { this.hi = this.score; localStorage.setItem('n3310_hi', this.hi); }
+        let c = 0;
+        this._flashTimer = setInterval(() => {
+            c++;
+            this.showSnake = c % 2 === 1;
+            this._render();
+            if (c >= 8) {
+                clearInterval(this._flashTimer); this._flashTimer = null;
+                this.showSnake = true;
+                this.state = 'gameover';
+                this._render();
+                this._notify();
+            }
+        }, 100);
+    }
+
+    _loop() {
+        if (this.state !== 'playing') return;
+        const now = performance.now();
+        if (now - this.lastTick >= this.speed) {
+            this._update();
+            this.lastTick = now;
+            this.blink = (this.blink + 1) % 16;
+        }
+        this._render();
+        this.rafId = requestAnimationFrame(() => this._loop());
+    }
+
+    /* ---------- RENDERING (uses current theme colors) ---------- */
+    _render() {
+        const c = this.ctx, cs = this.cs, t = this.theme;
+        const W = this._logW, H = this._logH;
+
+        /* Background */
+        c.fillStyle = t.gridBg;
+        c.fillRect(0, 0, W, H);
+
+        /* Grid borders */
+        c.strokeStyle = t.gridLine;
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let y = 0; y <= this.ROWS; y++) { const py = y*cs+0.5; c.moveTo(0,py); c.lineTo(W,py); }
+        for (let x = 0; x <= this.COLS; x++) { const px = x*cs+0.5; c.moveTo(px,0); c.lineTo(px,H); }
+        c.stroke();
+
+        /* Obstacles */
+        if (this.obs.length) {
+            c.fillStyle = t.obsFill;
+            for (const o of this.obs) c.fillRect(o.x*cs+1, o.y*cs+1, cs-2, cs-2);
+            c.strokeStyle = t.obsCross;
+            c.lineWidth = 1;
+            for (const o of this.obs) {
+                const ox=o.x*cs+1, oy=o.y*cs+1, s=cs-2;
+                c.beginPath(); c.moveTo(ox,oy); c.lineTo(ox+s,oy+s); c.moveTo(ox+s,oy); c.lineTo(ox,oy+s); c.stroke();
+            }
+        }
+
+        /* Food — blinks when playing */
+        if (this.food && (this.state !== 'playing' || this.blink < 12)) {
+            c.fillStyle = t.lcd;
+            const inset = Math.max(1, Math.floor(cs * 0.18));
+            c.fillRect(this.food.x*cs+inset, this.food.y*cs+inset, cs-inset*2, cs-inset*2);
+        }
+
+        /* Snake */
+        if (this.showSnake && this.snake.length) {
+            c.fillStyle = t.lcd;
+            for (let i = 1; i < this.snake.length; i++) {
+                const s = this.snake[i];
+                c.fillRect(s.x*cs+1, s.y*cs+1, cs-2, cs-2);
+            }
+            /* Head — brighter */
+            const h = this.snake[0];
+            c.fillStyle = t.lcdBright;
+            c.fillRect(h.x*cs+1, h.y*cs+1, cs-2, cs-2);
+
+            /* Eyes */
+            if (cs >= 10) {
+                c.fillStyle = t.gridBg;
+                const es = Math.max(1, Math.floor(cs * 0.22));
+                let e1x,e1y,e2x,e2y;
+                const hx=h.x*cs, hy=h.y*cs;
+                if (this.dir.x===1)      { e1x=hx+cs-es-2; e1y=hy+2;      e2x=hx+cs-es-2; e2y=hy+cs-es-2; }
+                else if (this.dir.x===-1) { e1x=hx+2;       e1y=hy+2;      e2x=hx+2;       e2y=hy+cs-es-2; }
+                else if (this.dir.y===-1) { e1x=hx+2;       e1y=hy+2;      e2x=hx+cs-es-2; e2y=hy+2; }
+                else                      { e1x=hx+2;       e1y=hy+cs-es-2; e2x=hx+cs-es-2; e2y=hy+cs-es-2; }
+                c.fillRect(e1x,e1y,es,es);
+                c.fillRect(e2x,e2y,es,es);
+            }
+        }
+        this._notify();
+    }
+
+    setDiff(d) {
+        if (['playing','paused','dying'].includes(this.state)) return;
+        this.diff = d;
+        this._initEntities(); this._placeFood(); this._render(); this._notify();
+    }
+    toggleObs() {
+        if (['playing','paused','dying'].includes(this.state)) return;
+        this.obsOn = !this.obsOn;
+        this._initEntities(); this._placeFood(); this._render(); this._notify();
+    }
+    toggleSnd() { return this.snd.toggle(); }
+    _notify() {
+        if (this.onChange) this.onChange({
+            state: this.state, score: this.score, hi: this.hi,
+            diff: this.diff, obsOn: this.obsOn, sndOn: this.snd.on,
+            theme: this.themeName
+        });
+    }
+}
+
+/* ============================================================
+   UI CONTROLLER
+   ============================================================ */
+class UIController {
+    constructor(game) {
+        this.g = game;
+        this.elScore  = document.getElementById('elScore');
+        this.elBest   = document.getElementById('elBest');
+        this.elStatus = document.getElementById('elStatus');
+        this.diffBtns = document.querySelectorAll('[data-d]');
+        this.themeBtns = document.querySelectorAll('[data-t]');
+        this.btnSnd   = document.getElementById('btnSnd');
+        this.btnObs   = document.getElementById('btnObs');
+        game.onChange = (s) => this._update(s);
+        this._wireButtons();
+        this._wireKeyboard();
+        this._wireDpad();
+        this._wireSwipe();
+        /* Initialize default theme CSS */
+        applyThemeCSS(THEMES.green);
+        this._update(game.onChange({}));
+    }
+
+    _update(s) {
+        this.elScore.textContent = s.score;
+        this.elBest.textContent  = s.hi;
+        const el = this.elStatus;
+        el.classList.remove('blink','fast-blink');
+        switch(s.state) {
+            case 'idle':     el.textContent='PRESS START'; el.classList.add('blink'); break;
+            case 'playing':  el.textContent=''; break;
+            case 'paused':   el.textContent='PAUSED'; el.classList.add('blink'); break;
+            case 'dying':    el.textContent=''; break;
+            case 'gameover': el.textContent='GAME OVER'; el.classList.add('fast-blink'); break;
+        }
+        this.diffBtns.forEach(b => b.classList.toggle('on', b.dataset.d === s.diff));
+        this.themeBtns.forEach(b => b.classList.toggle('on', b.dataset.t === s.theme));
+        this.btnSnd.classList.toggle('on', s.sndOn);
+        this.btnObs.classList.toggle('on', s.obsOn);
+        const locked = ['playing','paused','dying'].includes(s.state);
+        this.diffBtns.forEach(b => b.classList.toggle('locked', locked));
+        this.btnObs.classList.toggle('locked', locked);
+    }
+
+    _wireButtons() {
+        document.getElementById('btnStart').addEventListener('click', () => this.g.start());
+        document.getElementById('btnPause').addEventListener('click', () => {
+            this.g.state==='playing' ? this.g.pause() : this.g.resume();
+        });
+        document.getElementById('btnReset').addEventListener('click', () => this.g.reset());
+        this.btnSnd.addEventListener('click', () => { this.g.toggleSnd(); this.g._notify(); });
+        this.btnObs.addEventListener('click', () => this.g.toggleObs());
+        this.diffBtns.forEach(b => b.addEventListener('click', () => this.g.setDiff(b.dataset.d)));
+        this.themeBtns.forEach(b => b.addEventListener('click', () => this.g.setTheme(b.dataset.t)));
+    }
+
+    _wireKeyboard() {
+        document.addEventListener('keydown', (e) => {
+            const map = {
+                ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
+                w:[0,-1],W:[0,-1],s:[0,1],S:[0,1],a:[-1,0],A:[-1,0],d:[1,0],D:[1,0]
+            };
+            if (map[e.key]) {
+                e.preventDefault();
+                const [dx,dy] = map[e.key];
+                this.g.setDir(dx,dy);
+                if (this.g.state==='idle'||this.g.state==='gameover') this.g.start();
+            }
+            if (e.key===' ') {
+                e.preventDefault();
+                if (this.g.state==='idle'||this.g.state==='gameover') this.g.start();
+                else if (this.g.state==='playing') this.g.pause();
+                else if (this.g.state==='paused') this.g.resume();
+            }
+        });
+    }
+
+    _wireDpad() {
+        const map = { dUp:[0,-1], dDown:[0,1], dLeft:[-1,0], dRight:[1,0] };
+        for (const [id,[dx,dy]] of Object.entries(map)) {
+            const btn = document.getElementById(id);
+            const fn = (e) => {
+                e.preventDefault();
+                this.g.setDir(dx,dy);
+                if (this.g.state==='idle'||this.g.state==='gameover') this.g.start();
+            };
+            btn.addEventListener('touchstart', fn, { passive: false });
+            btn.addEventListener('mousedown', fn);
+        }
+    }
+
+    _wireSwipe() {
+        const cvs = this.g.cvs;
+        let sx=0, sy=0, tracking=false;
+        cvs.addEventListener('touchstart', (e) => {
+            if (e.touches.length===1) { sx=e.touches[0].clientX; sy=e.touches[0].clientY; tracking=true; }
+        }, { passive: true });
+        cvs.addEventListener('touchmove', (e) => { if (tracking) e.preventDefault(); }, { passive: false });
+        cvs.addEventListener('touchend', (e) => {
+            if (!tracking) return; tracking=false;
+            const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+            if (Math.abs(dx)<15 && Math.abs(dy)<15) return;
+            if (Math.abs(dx)>Math.abs(dy)) this.g.setDir(dx>0?1:-1, 0);
+            else this.g.setDir(0, dy>0?1:-1);
+            if (this.g.state==='idle'||this.g.state==='gameover') this.g.start();
+        }, { passive: true });
+    }
+}
+
+/* ============================================================
+   BOOTSTRAP
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('gameCanvas');
+    const game = new SnakeGame(canvas);
+    const ui = new UIController(game);
+    let rt;
+    const doResize = () => { clearTimeout(rt); rt = setTimeout(() => game.resize(), 80); };
+    window.addEventListener('resize', doResize);
+    if (window.ResizeObserver) new ResizeObserver(doResize).observe(canvas.parentElement);
+});
+</script>
+</body>
+</html>
